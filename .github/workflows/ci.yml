@@ -234,6 +234,12 @@ jobs:
           done
           exit "${fail}"
 
+      - name: Verify native turn deadline
+        run: |
+          nim c -d:release --path:src -o:/tmp/crafter-deadline-game src/crafter.nim
+          nim c -d:release --path:src -o:/tmp/crafter-deadline-player src/crafter_player.nim
+          python3 tools/ci/test_turn_deadline.py /tmp/crafter-deadline-game /tmp/crafter-deadline-player
+
       - name: Run numeric training bridge games
         run: |
           nim c -d:release --path:src -o:/tmp/crafter-train-bridge tools/train_bridge.nim

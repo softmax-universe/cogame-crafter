@@ -99,3 +99,5 @@ In-game the seat is **`Alpha`** — the only name that appears in an observation
 in a prompt, in a `say`, or on the board. The seat's **real policy name** lives
 only in `results.names`, in the replay's join record, and spectator-side in the
 viewer. `showPlayerLabels` is false.
+
+The native model request shares the turn deadline. The remaining budget is measured in milliseconds, including time spent before the request. An expired provider request ends the episode as inconclusive.

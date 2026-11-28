@@ -2,7 +2,7 @@
 
 import
   std/[json, monotimes, options, os, strutils, times],
-  bitworld/decision_trajectory,
+  bitworld/[decision_trajectory, native_http],
   curly,
   sim, driver, directives, baselines, llm, prompts, training
 
@@ -197,25 +197,31 @@ proc turn*(engine: var DecisionEngine, sim: var SimServer, turnIndex,
       break requestAction
     let request = engine.client.requestFor(
       systemPrompt(engine.selection), userMessage(engine.seats[seat].prompt, $observation), seat)
-    ## ONE seat, so this is a batch of ONE through the starter's unchanged
-    ## batching path. Never a sequential per-cog loop.
-    var batch: RequestBatch
-    batch.post(request.url, request.headers, request.body, $seat)
-    let started = getMonoTime()
     engine.noteRequest()
-    let responses = engine.client.curl.makeRequests(
-      batch, max(1, remainingMs div 1000))
-    let latency = (getMonoTime() - started).inMilliseconds.int
+    var control: NativeRequestControl
+    let transfer = performNativePost(request.url, request.headers, request.body,
+      turnStart + budget, control)
+    var response = Response(code: transfer.httpStatus.get(0), body: transfer.bodyBytes)
+    for line in transfer.headerBytes.splitLines():
+      let colon = line.find(':')
+      if colon > 0:
+        response.headers.add((line[0 ..< colon].strip(), line[colon + 1 .. ^1].strip()))
+    let transportError =
+      case transfer.kind
+      of nhComplete: ""
+      of nhDeadline: "timeout: per-turn model deadline reached"
+      else: "native transport " & $transfer.kind & ": " & transfer.error
+    let latency = int(transfer.latencyMs.get(0.0))
     var evidence: DecisionAttempt
     if not engine.trajectory.isNil:
       evidence = nativeAttempt(engine.seats[seat].label, turnIndex,
         0, request.body)
     try:
       if not engine.trajectory.isNil:
-        evidence.receiveNativeResponse(responses[0].response,
-          responses[0].error, latency)
+        evidence.receiveNativeResponse(response,
+          transportError, latency)
       let text = engine.client.textOf(
-        responses[0].response, responses[0].error, batch[0].url)
+        response, transportError, request.url)
       var directive = parseDirective(
         extractJsonObject(text))
       directive.source = dsLlm
@@ -237,8 +243,8 @@ proc turn*(engine: var DecisionEngine, sim: var SimServer, turnIndex,
       if not engine.trajectory.isNil:
         evidence.rejectionReason = some(error.msg)
       let cause =
-        if responses[0].error.len > 0:
-          if "timeout" in responses[0].error.toLowerAscii():
+        if transportError.len > 0:
+          if "timeout" in transportError.toLowerAscii():
             "timeout" else: "transport_error"
         elif error.msg.startsWith("llm throttled"):
           "throttled"

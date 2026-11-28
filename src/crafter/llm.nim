@@ -27,7 +27,6 @@ type
     ltNone, ltSidecar, ltBedrock, ltAnthropic
 
   LlmClient* = ref object
-    curl*: Curly
     transport*: LlmTransport
     apiKey: string
     sidecarEndpoint: string
@@ -79,7 +78,6 @@ proc newLlmClient*(config: GameConfig): LlmClient =
     result.transport = ltSidecar
     result.sidecarEndpoint = sidecarEndpoint.strip(chars = {'/'}, leading = false)
     result.model = getEnv("COWORLD_LLM_MODEL", "anthropic/claude-haiku-4.5")
-    result.curl = newCurly()
     return
   let
     bedrockEndpoint = getEnv("AWS_ENDPOINT_URL_BEDROCK_RUNTIME").strip()
@@ -94,13 +92,11 @@ proc newLlmClient*(config: GameConfig): LlmClient =
     result.bedrockModel = bedrockModelId()
     result.model = result.bedrockModel
     result.bedrockToken = bedrockToken
-    result.curl = newCurly()
     echo "crafter llm: bedrock transport, model ", result.bedrockModel
     return
   result.apiKey = resolveApiKey()
   if result.apiKey.len > 0:
     result.transport = ltAnthropic
-    result.curl = newCurly()
     echo "crafter llm: anthropic transport, model ", result.model
   else:
     result.transport = ltNone

@@ -43,14 +43,14 @@ suite "the manifest pins":
     check llmPlayer["id"].getStr() == "llm"
     check llmPlayer["env"]["COWORLD_LLM_ENABLED"].getStr() == "true"
     check llmPlayer["env"]["COWORLD_LLM_MODEL"].getStr() ==
-      "anthropic/claude-haiku-4.5"
+      "anthropic/claude-haiku-5.5"
     check llmPlayer["env"].hasKey("PLAYER_PROMPT")
     check llmPlayer["env"]["PLAYER_PROMPT"].getStr().strip().len > 0
     check not llmPlayer["env"].hasKey("PLAYER_SCRIPTED")
     let gameEnv = m["game"]["runnable"]["env"]
     check gameEnv["COWORLD_LLM_ENABLED"].getStr() == "true"
     check gameEnv["COWORLD_LLM_MODEL"].getStr() ==
-      "anthropic/claude-haiku-4.5"
+      "anthropic/claude-haiku-5.5"
     check m["certification"]["players"].len == 1
     check m["certification"]["players"][0]["player_id"].getStr() == "llm"
     check m["certification"]["game_config"]["players"].len == 1

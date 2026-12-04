@@ -14,7 +14,7 @@ import
   std/[json, os, strutils],
   bitworld/runtime,
   curly,
-  sim_types, sim_config, prompts
+  sim_types, sim_config, prompts, driver
 
 const
   AnthropicUrl = "https://api.anthropic.com/v1/messages"
@@ -125,6 +125,16 @@ proc requestFor*(
     body["model"] = %client.model
     if client.model == "anthropic/claude-haiku-5.5":
       body["thinking"] = %*{"type": "disabled"}
+      var kinds: seq[string]
+      for kind in ActionKind: kinds.add($kind)
+      let action = %*{"type": "object", "additionalProperties": false, "required": ["act"],
+        "properties": {"act": {"type": "string", "enum": kinds}, "x": {"type": "integer"},
+          "y": {"type": "integer"}, "n": {"type": "integer"}, "dir": {"type": "string",
+          "enum": ["up", "down", "left", "right"]}}}
+      body["output_config"] = %*{"format": {"type": "json_schema", "schema": {
+        "type": "object", "additionalProperties": false, "required": ["actions"],
+        "properties": {"actions": {"type": "array", "items": action}, "say": {"type": "string"},
+          "notes": {"type": "string"}}}}}
     headers["anthropic-version"] = AnthropicVersion
     result.url = client.sidecarEndpoint & "/v1/messages"
   else:

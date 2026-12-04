@@ -125,12 +125,22 @@ proc requestFor*(
     body["model"] = %client.model
     if client.model == "anthropic/claude-haiku-5.5":
       body["thinking"] = %*{"type": "disabled"}
-      var kinds: seq[string]
-      for kind in ActionKind: kinds.add($kind)
-      let action = %*{"type": "object", "additionalProperties": false, "required": ["act"],
-        "properties": {"act": {"type": "string", "enum": kinds}, "x": {"type": "integer"},
-          "y": {"type": "integer"}, "n": {"type": "integer"}, "dir": {"type": "string",
-          "enum": ["up", "down", "left", "right"]}}}
+      var variants = newJArray()
+      for kind in ActionKind:
+        let fields = %*{"act": {"type": "string", "enum": [$kind]}}
+        var required = @["act"]
+        if kind == akGoto:
+          fields["x"] = %*{"type": "integer", "minimum": 0, "maximum": WorldSize - 1}
+          fields["y"] = fields["x"]
+          required.add(["x", "y"])
+        elif kind == akMove:
+          fields["dir"] = %*{"type": "string", "enum": ["up", "down", "left", "right"]}
+          required.add("dir")
+        let repeat = repeatable(kind)
+        if repeat.ok: fields["n"] = %*{"type": "integer", "minimum": 1, "maximum": repeat.limit}
+        variants.add(%*{"type": "object", "additionalProperties": false,
+          "properties": fields, "required": required})
+      let action = %*{"anyOf": variants}
       body["output_config"] = %*{"format": {"type": "json_schema", "schema": {
         "type": "object", "additionalProperties": false, "required": ["actions"],
         "properties": {"actions": {"type": "array", "items": action}, "say": {"type": "string"},

@@ -14,7 +14,7 @@ import
   std/[json, os, strutils],
   bitworld/runtime,
   curly,
-  sim_types, sim_config, prompts
+  sim_types, sim_config, prompts, driver
 
 const
   AnthropicUrl = "https://api.anthropic.com/v1/messages"
@@ -123,6 +123,37 @@ proc requestFor*(
     result.url = client.bedrockUrl()
   elif client.transport == ltSidecar:
     body["model"] = %client.model
+    if client.model == "anthropic/claude-haiku-5.5":
+      body["thinking"] = %*{"type": "disabled"}
+      var variants = newJArray()
+      var simple: seq[string]
+      for kind in ActionKind:
+        let repeat = repeatable(kind)
+        if not repeat.ok and kind != akGoto:
+          simple.add($kind)
+          continue
+        let fields = %*{"act": {"type": "string", "enum": [$kind]}}
+        var required = @["act"]
+        if kind == akGoto:
+          fields["x"] = %*{"type": "integer", "minimum": 0, "maximum": WorldSize - 1}
+          fields["y"] = fields["x"]
+          required.add(["x", "y"])
+        elif kind == akMove:
+          fields["dir"] = %*{"type": "string", "enum": ["up", "down", "left", "right"]}
+          required.add("dir")
+        if repeat.ok:
+          var counts: seq[int]
+          for n in 1 .. repeat.limit: counts.add(n)
+          fields["n"] = %*{"type": "integer", "enum": counts}
+        variants.add(%*{"type": "object", "additionalProperties": false,
+          "properties": fields, "required": required})
+      variants.add(%*{"type": "object", "additionalProperties": false, "required": ["act"],
+        "properties": {"act": {"type": "string", "enum": simple}}})
+      let action = %*{"anyOf": variants}
+      body["output_config"] = %*{"format": {"type": "json_schema", "schema": {
+        "type": "object", "additionalProperties": false, "required": ["actions"],
+        "properties": {"actions": {"type": "array", "items": action}, "say": {"type": "string"},
+          "notes": {"type": "string"}}}}}
     headers["anthropic-version"] = AnthropicVersion
     result.url = client.sidecarEndpoint & "/v1/messages"
   else:
@@ -248,9 +279,11 @@ tie-break. A cog that hides in a hole all episode scores almost nothing.
 
 const ReplyRules = """
 REPLY FORMAT
-Give one action object. If you explain your plan, finish with it in a JSON code block.
+Return one compact JSON object. Put your next actions in order in the actions array.
+Use n to compress repeated steps where allowed. Omit optional say and notes unless needed.
+Output only JSON, without an explanation or a Markdown fence.
 Use exact canonical action names, dir in "up"|"down"|"left"|"right", x/y in 0..63.
-{"actions":[{"act":"goto","x":35,"y":25},{"act":"do","n":4}],"say":"<=160 chars","notes":"<=400 chars"}
+{"actions":[{"act":"goto","x":35,"y":25},{"act":"do","n":4}]}
 """
 
 proc systemPrompt*(selection: PromptSelection): string =

@@ -226,13 +226,14 @@ suite "reply validation":
       check "(got: Looking at the map" in error.msg
       check error.msg.validateUtf8() == -1
 
-  test "systemPrompt enumerates all canonical verbs and explains the final action":
+  test "systemPrompt enumerates all canonical verbs and requests compact JSON":
     for variant in PromptVariant:
       if variant == pvMixed: continue
       let text = systemPrompt(PromptSelection(variant: variant))
       for verb in Verbs:
         check verb in text
-      check "finish with it in a JSON code block" in text
+      check "Return one compact JSON object" in text
+      check "Put your next actions in order in the actions array" in text
 
   test "strict parseDirective rejects shims, aliases, out-of-range fields, and over-cap lists":
     for bad in [

@@ -279,9 +279,11 @@ tie-break. A cog that hides in a hole all episode scores almost nothing.
 
 const ReplyRules = """
 REPLY FORMAT
-Give one action object. If you explain your plan, finish with it in a JSON code block.
+Return one compact JSON object. Put your next actions in order in the actions array.
+Use n to compress repeated steps where allowed. Omit optional say and notes unless needed.
+Output only JSON, without an explanation or a Markdown fence.
 Use exact canonical action names, dir in "up"|"down"|"left"|"right", x/y in 0..63.
-{"actions":[{"act":"goto","x":35,"y":25},{"act":"do","n":4}],"say":"<=160 chars","notes":"<=400 chars"}
+{"actions":[{"act":"goto","x":35,"y":25},{"act":"do","n":4}]}
 """
 
 proc systemPrompt*(selection: PromptSelection): string =
